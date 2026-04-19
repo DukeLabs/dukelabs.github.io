@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>History · Trail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <div id="shell"></div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/resolver.js"></script>
+  <script>
+    Trail.requireOnboarded();
+    const S = Trail.State;
+    const history = S.getHistory();
+
+    const pid = Trail.mountShell({
+      active: 'history',
+      wide: true,
+      title: 'History',
+      sub: 'Every run you\'ve kept — searchable and exportable.',
+      actions: history.length
+        ? `<button class="btn btn--danger btn--sm" id="clearAllBtn">${Trail.Icon.trash} Clear history</button>`
+        : ''
+    });
+
+    if (!history.length) {
+      pid.innerHTML = `
+        <div class="card">
+          <div class="card__body">
+            <div class="empty">
+              <div class="empty__icon">${Trail.Icon.history}</div>
+              <div class="empty__title">No runs yet</div>
+              <p>When you resolve a batch of URLs, it'll show up here.</p>
+              <div style="margin-top:14px;"><a href="resolve.html" class="btn btn--primary btn--sm">Open resolver</a></div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      pid.innerHTML = `
+        <div class="grid grid--4 mb-4">
+          <div class="stat"><div class="stat__label">Total runs</div><div class="stat__value">${history.length}</div><div class="stat__delta stat__delta--flat">Since onboarding</div></div>
+          <div class="stat"><div class="stat__label">URLs resolved</div><div class="stat__value">${history.reduce((a,r) => a + (r.count||0), 0)}</div><div class="stat__delta stat__delta--flat">Lifetime</div></div>
+          <div class="stat"><div class="stat__label">Params stripped</div><div class="stat__value">${history.reduce((a,r) => a + (r.stripped||0), 0)}</div><div class="stat__delta stat__delta--flat">UTM, click IDs</div></div>
+          <div class="stat"><div class="stat__label">Failed</div><div class="stat__value">${history.reduce((a,r) => a + (r.failed||0), 0)}</div><div class="stat__delta stat__delta--flat">Couldn't resolve</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card__head">
+            <div><div class="card__title">Runs</div><div class="card__sub">Most recent first</div></div>
+            <input id="q" class="input" placeholder="Filter by URL or platform…" style="max-width:320px; min-height:32px; padding:6px 10px;" />
+          </div>
+          <div id="runs"></div>
+        </div>
+      `;
+
+      const runsEl = document.getElementById('runs');
+      const q = document.getElementById('q');
+
+      function render(filter) {
+        const f = (filter || '').trim().toLowerCase();
+        runsEl.innerHTML = history.map(run => {
+          const matches = !f || run.items.some(it =>
+            (it.input || '').toLowerCase().includes(f) ||
+            (it.final || '').toLowerCase().includes(f) ||
+            (it.platform || '').toLowerCase().includes(f)
+          );
+          if (!matches) return '';
+          const isOpen = location.hash.slice(1) === run.id;
+          return `
+            <details class="run" id="${run.id}" ${isOpen ? 'open' : ''} style="border-top:1px solid var(--ink-100);">
+              <summary style="display:flex; align-items:center; gap:12px; padding:14px 20px; cursor:pointer; list-style:none;">
+                <div style="width:36px;height:36px;border-radius:10px;background:var(--brand-50); color:var(--brand-700); display:grid; place-items:center;">${Trail.Icon.history}</div>
+                <div style="min-width:0; flex:1;">
+                  <div style="font-weight:600; color:var(--ink-900);">${Trail.formatTime(run.ts)}</div>
+                  <div style="font-size:12.5px; color:var(--ink-500);">${run.count} URLs · ${run.ok || 0} resolved · ${run.stripped || 0} stripped · ${run.failed || 0} failed</div>
+                </div>
+                <button class="btn btn--ghost btn--sm" data-copyfinals="${run.id}">${Trail.Icon.copy} Copy finals</button>
+                <button class="btn btn--ghost btn--sm" data-csv="${run.id}">${Trail.Icon.download} CSV</button>
+                <button class="btn btn--ghost btn--sm" data-delete="${run.id}">${Trail.Icon.trash}</button>
+              </summary>
+              <div style="padding:0 0 12px; overflow-x:auto;">
+                <table class="table" style="border:0; border-radius:0;">
+                  <thead><tr><th>#</th><th>Original</th><th>Final</th><th>Platform</th><th>Status</th><th></th></tr></thead>
+                  <tbody>
+                    ${(run.items || []).map((it, i) => `
+                      <tr>
+                        <td class="text-muted">${i+1}</td>
+                        <td><span class="url" title="${Trail.escapeHtml(it.input)}">${Trail.escapeHtml(it.input)}</span></td>
+                        <td><span class="url url--dest" title="${Trail.escapeHtml(it.final)}">${Trail.escapeHtml(it.final)}</span></td>
+                        <td>${it.platform ? `<span class="pill pill--muted">${it.platform}</span>` : '<span class="pill pill--muted">—</span>'}</td>
+                        <td>${pill(it.status, it.stripped)}</td>
+                        <td class="table-actions">
+                          <button class="btn btn--ghost btn--sm" data-copy="${Trail.escapeHtml(it.final)}">${Trail.Icon.copy}</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          `;
+        }).join('') || '<div class="empty"><div class="empty__title">No runs match your filter</div></div>';
+      }
+      function pill(status, stripped) {
+        let base = '';
+        if (status === 'resolved') base = '<span class="pill pill--ok"><span class="dot"></span>Resolved</span>';
+        else if (status === 'error') base = '<span class="pill pill--err"><span class="dot"></span>Error</span>';
+        else base = '<span class="pill pill--muted"><span class="dot"></span>Unchanged</span>';
+        if (stripped) base += '&nbsp;<span class="pill pill--info">stripped</span>';
+        return base;
+      }
+      render('');
+
+      q.addEventListener('input', () => render(q.value));
+
+      runsEl.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy]');
+        if (copyBtn) { e.preventDefault(); Trail.copyText(copyBtn.getAttribute('data-copy')); return; }
+        const copyAll = e.target.closest('[data-copyfinals]');
+        if (copyAll) {
+          e.preventDefault();
+          const run = history.find(r => r.id === copyAll.getAttribute('data-copyfinals'));
+          if (run) Trail.copyText((run.items || []).map(i => i.final).join('\n'));
+          return;
+        }
+        const csv = e.target.closest('[data-csv]');
+        if (csv) {
+          e.preventDefault();
+          const run = history.find(r => r.id === csv.getAttribute('data-csv'));
+          if (!run) return;
+          const lines = [['index','original','final','platform','status'].join(',')];
+          (run.items || []).forEach((it, i) => lines.push([i+1, cell(it.input), cell(it.final), cell(it.platform || ''), cell(it.status)].join(',')));
+          const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = `trail-run-${run.id}.csv`; document.body.appendChild(a); a.click(); a.remove();
+          URL.revokeObjectURL(url);
+          return;
+        }
+        const del = e.target.closest('[data-delete]');
+        if (del) {
+          e.preventDefault();
+          if (!confirm('Delete this run?')) return;
+          const id = del.getAttribute('data-delete');
+          const list = S.getHistory().filter(r => r.id !== id);
+          localStorage.setItem('trail.history', JSON.stringify(list));
+          location.reload();
+        }
+      });
+      function cell(s) { s = String(s || ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; }
+
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        if (!confirm('Delete all run history?')) return;
+        S.clearHistory();
+        location.reload();
+      });
+    }
+  </script>
+</body>
+</html>

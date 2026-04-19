@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Get started · Trail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="full">
+  <div class="wizard">
+    <div class="wizard__head">
+      <div class="brand-mark">T</div>
+      <div>
+        <div class="brand-name">Welcome to Trail</div>
+        <div class="brand-sub">by DukeLabs</div>
+      </div>
+      <div class="wizard__steps" id="dots"></div>
+    </div>
+    <div class="wizard__body" id="wizBody"></div>
+    <div class="wizard__foot">
+      <div class="wizard__progress" id="progress">Step 1 of 4</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn--ghost" id="backBtn" style="display:none;">Back</button>
+        <button class="btn btn--primary" id="nextBtn">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    const S = Trail.State;
+    const Platforms = Trail.Platforms;
+
+    let step = 0;
+    const totalSteps = 4;
+
+    // Pre-fill with existing state
+    const draft = {
+      profile: S.getProfile(),
+      platforms: S.getPlatforms().slice(),
+      settings: S.getSettings()
+    };
+
+    const body = document.getElementById('wizBody');
+    const dots = document.getElementById('dots');
+    const back = document.getElementById('backBtn');
+    const next = document.getElementById('nextBtn');
+    const progress = document.getElementById('progress');
+
+    function renderDots() {
+      dots.innerHTML = Array.from({length: totalSteps}, (_, i) => {
+        const cls = i < step ? 'is-done' : (i === step ? 'is-current' : '');
+        return `<div class="wizard__dot ${cls}"></div>`;
+      }).join('');
+    }
+
+    function renderStep() {
+      renderDots();
+      progress.textContent = `Step ${step + 1} of ${totalSteps}`;
+      back.style.display = step === 0 ? 'none' : '';
+      next.textContent = step === totalSteps - 1 ? 'Enter Trail' : 'Continue';
+
+      if (step === 0) body.innerHTML = stepWelcome();
+      if (step === 1) body.innerHTML = stepProfile();
+      if (step === 2) body.innerHTML = stepPlatforms();
+      if (step === 3) body.innerHTML = stepPreferences();
+
+      // Wire up step-specific handlers
+      if (step === 2) {
+        body.querySelectorAll('[data-pid]').forEach(el => {
+          el.addEventListener('click', () => {
+            const id = el.getAttribute('data-pid');
+            const idx = draft.platforms.indexOf(id);
+            if (idx === -1) draft.platforms.push(id); else draft.platforms.splice(idx, 1);
+            el.classList.toggle('is-on');
+          });
+        });
+      }
+      if (step === 3) {
+        body.querySelectorAll('[data-switch]').forEach(el => {
+          el.addEventListener('click', () => {
+            el.classList.toggle('is-on');
+            const key = el.getAttribute('data-switch');
+            if (key === 'autoStrip') draft.settings.autoStrip = el.classList.contains('is-on');
+          });
+        });
+      }
+    }
+
+    function stepWelcome() {
+      return `
+        <h1 style="font-size:26px; margin-bottom:8px;">Let's set up your workspace</h1>
+        <p style="margin-bottom:20px;">Trail lives in your browser — no account needed. In the next minute we'll learn about you, wire up the platforms you work with, and set sensible defaults.</p>
+        <div style="display:grid; gap:12px;">
+          <div style="display:flex; gap:12px; align-items:flex-start;">
+            <div class="choice__icon" style="background:var(--brand-50); color:var(--brand-700);">1</div>
+            <div><div style="font-weight:600; color:var(--ink-900);">Tell us about you</div><p style="font-size:13px;">Your name and role helps us tune defaults.</p></div>
+          </div>
+          <div style="display:flex; gap:12px; align-items:flex-start;">
+            <div class="choice__icon" style="background:var(--brand-50); color:var(--brand-700);">2</div>
+            <div><div style="font-weight:600; color:var(--ink-900);">Connect your platforms</div><p style="font-size:13px;">Choose the tools that generate your links — Klaviyo, Meta, Bit.ly, etc.</p></div>
+          </div>
+          <div style="display:flex; gap:12px; align-items:flex-start;">
+            <div class="choice__icon" style="background:var(--brand-50); color:var(--brand-700);">3</div>
+            <div><div style="font-weight:600; color:var(--ink-900);">Configure defaults</div><p style="font-size:13px;">UTM stripping, concurrency, and what counts as "noise".</p></div>
+          </div>
+          <div style="display:flex; gap:12px; align-items:flex-start;">
+            <div class="choice__icon" style="background:var(--brand-50); color:var(--brand-700);">4</div>
+            <div><div style="font-weight:600; color:var(--ink-900);">Open the resolver</div><p style="font-size:13px;">Paste your first batch of URLs and run it.</p></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function stepProfile() {
+      return `
+        <h2 style="margin-bottom:4px;">About you</h2>
+        <p style="margin-bottom:20px;">We'll use this in your profile and on exported reports. Nothing is sent anywhere.</p>
+        <div class="grid grid--2">
+          <div class="field">
+            <label class="label">Your name</label>
+            <input id="f-name" class="input" placeholder="e.g. Alex Morgan" value="${Trail.escapeHtml(draft.profile.name)}"/>
+          </div>
+          <div class="field">
+            <label class="label">Work email <span class="hint">optional</span></label>
+            <input id="f-email" class="input" type="email" placeholder="alex@acme.com" value="${Trail.escapeHtml(draft.profile.email)}"/>
+          </div>
+          <div class="field">
+            <label class="label">Role</label>
+            <select id="f-role" class="select">
+              <option value="">Choose a role…</option>
+              ${['Paid Media','Email / CRM','Affiliate','SEO','Brand / Content','Agency','Other'].map(r =>
+                `<option value="${r}" ${draft.profile.role === r ? 'selected' : ''}>${r}</option>`
+              ).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label class="label">Team / brand <span class="hint">optional</span></label>
+            <input id="f-team" class="input" placeholder="e.g. Acme Growth" value="${Trail.escapeHtml(draft.profile.team)}"/>
+          </div>
+        </div>
+      `;
+    }
+
+    function stepPlatforms() {
+      return `
+        <h2 style="margin-bottom:4px;">Connect your platforms</h2>
+        <p style="margin-bottom:20px;">Pick the platforms you generate links on. Trail uses these to tag results, apply platform-specific rules, and suggest defaults. You can change this any time.</p>
+        <div class="choices" id="pgrid">
+          ${Platforms.map(p => `
+            <div class="choice ${draft.platforms.includes(p.id) ? 'is-on' : ''}" data-pid="${p.id}">
+              <div class="choice__icon" style="background:${p.color}22; color:${p.color};">${p.letter}</div>
+              <div style="min-width:0;">
+                <div class="choice__title">${p.name}</div>
+                <div class="choice__desc">${p.desc}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function stepPreferences() {
+      const s = draft.settings;
+      return `
+        <h2 style="margin-bottom:4px;">Your defaults</h2>
+        <p style="margin-bottom:16px;">Sensible starting points. Tune anything later in Settings.</p>
+        <div class="card">
+          <div class="card__body" style="padding:4px 20px;">
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Strip UTM &amp; click IDs automatically</div>
+                <div class="switch-row__sub">Removes utm_*, fbclid, gclid, msclkid, mc_cid, mc_eid from resolved URLs.</div>
+              </div>
+              <div class="switch ${s.autoStrip ? 'is-on' : ''}" data-switch="autoStrip" role="switch" tabindex="0"></div>
+            </div>
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Parallel resolves</div>
+                <div class="switch-row__sub">Run up to N URLs at the same time. Lower = gentler on proxies.</div>
+              </div>
+              <select id="f-conc" class="select" style="width:90px;">
+                ${[1,2,3,4,5,6].map(n => `<option value="${n}" ${n === s.concurrency ? 'selected' : ''}>${n}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+        <p style="margin-top:16px; font-size:12.5px; color:var(--ink-500);">
+          Trail runs entirely in your browser and uses public CORS proxies (AllOrigins, htmldriven) to follow redirects.
+        </p>
+      `;
+    }
+
+    function commitStep() {
+      if (step === 1) {
+        draft.profile.name  = document.getElementById('f-name').value.trim();
+        draft.profile.email = document.getElementById('f-email').value.trim();
+        draft.profile.role  = document.getElementById('f-role').value;
+        draft.profile.team  = document.getElementById('f-team').value.trim();
+      }
+      if (step === 3) {
+        draft.settings.concurrency = parseInt(document.getElementById('f-conc').value, 10) || 3;
+      }
+    }
+
+    back.addEventListener('click', () => {
+      commitStep();
+      if (step > 0) { step -= 1; renderStep(); }
+    });
+
+    next.addEventListener('click', () => {
+      commitStep();
+      if (step === 1 && !draft.profile.name) {
+        Trail.toast('Add your name to continue');
+        return;
+      }
+      if (step < totalSteps - 1) {
+        step += 1;
+        renderStep();
+      } else {
+        S.setProfile(draft.profile);
+        S.setPlatforms(draft.platforms);
+        S.setSettings(draft.settings);
+        S.setOnboarded(true);
+        Trail.toast('Workspace ready');
+        setTimeout(() => location.href = 'dashboard.html', 400);
+      }
+    });
+
+    renderStep();
+  </script>
+</body>
+</html>

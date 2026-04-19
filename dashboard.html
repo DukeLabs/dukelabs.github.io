@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard · Trail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <div id="shell"></div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/resolver.js"></script>
+  <script>
+    Trail.requireOnboarded();
+    const S = Trail.State;
+
+    const profile = S.getProfile();
+    const platforms = S.getPlatforms();
+    const history = S.getHistory();
+    const totalUrls = history.reduce((s, r) => s + (r.count || 0), 0);
+    const totalStripped = history.reduce((s, r) => s + (r.stripped || 0), 0);
+    const totalErrors = history.reduce((s, r) => s + (r.failed || 0), 0);
+    const lastRun = history[0];
+
+    const pid = Trail.mountShell({
+      active: 'dashboard',
+      title: `Good ${timeOfDay()}, ${firstName(profile.name) || 'there'}`,
+      sub: 'Here\'s what\'s happening in your link workspace.',
+      actions: `<a class="btn btn--primary btn--sm" href="resolve.html">${Trail.Icon.resolve} New resolve</a>`
+    });
+
+    pid.innerHTML = `
+      <div class="grid grid--4">
+        <div class="stat">
+          <div class="stat__label">URLs resolved</div>
+          <div class="stat__value">${totalUrls}</div>
+          <div class="stat__delta stat__delta--flat">Across ${history.length} run${history.length === 1 ? '' : 's'}</div>
+        </div>
+        <div class="stat">
+          <div class="stat__label">Tracking params stripped</div>
+          <div class="stat__value">${totalStripped}</div>
+          <div class="stat__delta ${totalStripped ? '' : 'stat__delta--flat'}">${totalStripped ? 'Cleaner by default' : 'Nothing stripped yet'}</div>
+        </div>
+        <div class="stat">
+          <div class="stat__label">Issues to review</div>
+          <div class="stat__value">${totalErrors}</div>
+          <div class="stat__delta ${totalErrors ? 'stat__delta--neg' : 'stat__delta--flat'}">${totalErrors ? 'Links that didn\'t resolve' : 'All clean'}</div>
+        </div>
+        <div class="stat">
+          <div class="stat__label">Connected platforms</div>
+          <div class="stat__value">${platforms.length}</div>
+          <div class="stat__delta stat__delta--flat"><a href="platforms.html">Manage →</a></div>
+        </div>
+      </div>
+
+      <div class="grid grid--2" style="margin-top:20px;">
+        <div class="card">
+          <div class="card__head">
+            <div>
+              <div class="card__title">Quick resolve</div>
+              <div class="card__sub">Paste a URL, get the final destination</div>
+            </div>
+          </div>
+          <div class="card__body">
+            <div class="field">
+              <input id="quick" class="input" placeholder="Paste a URL, e.g. https://bit.ly/3xYz..." />
+            </div>
+            <div id="quickOut" style="min-height:0;"></div>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+              <button class="btn btn--primary" id="quickBtn">${Trail.Icon.play} Resolve</button>
+              <a class="btn btn--secondary" href="resolve.html">Batch mode →</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head">
+            <div>
+              <div class="card__title">Your connected platforms</div>
+              <div class="card__sub">${platforms.length} of ${Trail.Platforms.length}</div>
+            </div>
+            <a class="btn btn--ghost btn--sm" href="platforms.html">Edit</a>
+          </div>
+          <div class="card__body" style="padding:10px 20px;">
+            ${
+              platforms.length
+                ? platforms.slice(0,6).map(id => {
+                    const p = Trail.Platforms.find(x => x.id === id);
+                    if (!p) return '';
+                    return `<div class="platform" style="padding-left:0; padding-right:0;">
+                      <div class="platform__logo" style="background:${p.color}22; color:${p.color};">${p.letter}</div>
+                      <div>
+                        <div class="platform__name">${p.name}</div>
+                        <div class="platform__desc">${p.desc}</div>
+                      </div>
+                      <div class="platform__actions"><span class="pill pill--ok"><span class="dot"></span>Connected</span></div>
+                    </div>`;
+                  }).join('')
+                : `<div class="empty" style="padding:28px 0;">
+                     <div class="empty__icon">${Trail.Icon.platforms}</div>
+                     <div class="empty__title">No platforms connected</div>
+                     <p>Connect the tools your team uses for smarter parsing.</p>
+                     <div style="margin-top:12px;"><a class="btn btn--primary btn--sm" href="platforms.html">Connect platforms</a></div>
+                   </div>`
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-4">
+        <div class="card__head">
+          <div>
+            <div class="card__title">Recent runs</div>
+            <div class="card__sub">Your most recent resolves</div>
+          </div>
+          <a class="btn btn--ghost btn--sm" href="history.html">View all →</a>
+        </div>
+        <div class="card__body" style="padding:0;">
+          ${
+            history.length
+              ? `<table class="table">
+                  <thead><tr><th>When</th><th>URLs</th><th>Resolved</th><th>Stripped</th><th>Failed</th><th></th></tr></thead>
+                  <tbody>
+                    ${history.slice(0,5).map(r => `
+                      <tr>
+                        <td>${Trail.formatTime(r.ts)}</td>
+                        <td>${r.count}</td>
+                        <td><span class="pill pill--ok">${r.ok || 0}</span></td>
+                        <td><span class="pill pill--info">${r.stripped || 0}</span></td>
+                        <td>${r.failed ? `<span class="pill pill--err">${r.failed}</span>` : `<span class="pill pill--muted">0</span>`}</td>
+                        <td class="text-right"><a class="btn btn--ghost btn--sm" href="history.html#${r.id}">Open</a></td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>`
+              : `<div class="empty">
+                   <div class="empty__icon">${Trail.Icon.history}</div>
+                   <div class="empty__title">No runs yet</div>
+                   <p>Paste a batch of URLs in the resolver to see results here.</p>
+                   <div style="margin-top:12px;"><a class="btn btn--primary btn--sm" href="resolve.html">Open resolver</a></div>
+                 </div>`
+          }
+        </div>
+      </div>
+    `;
+
+    // Quick resolve
+    const quick = document.getElementById('quick');
+    const quickOut = document.getElementById('quickOut');
+    const quickBtn = document.getElementById('quickBtn');
+
+    async function runQuick() {
+      const v = quick.value.trim();
+      if (!v) { Trail.toast('Enter a URL'); return; }
+      quickBtn.disabled = true;
+      quickBtn.innerHTML = `<span class="spinner"></span> Resolving`;
+      quickOut.innerHTML = '';
+      try {
+        const res = await Trail.Resolver.resolveOne(v, S.getSettings());
+        quickOut.innerHTML = `
+          <div class="card" style="box-shadow:none; border-color:var(--ink-100);">
+            <div class="card__body">
+              <div class="row-url" style="margin-bottom:10px;">
+                <div class="text-xs text-muted">Original</div>
+                <div class="row-url__primary mono">${Trail.escapeHtml(res.input)}</div>
+              </div>
+              <div class="row-url">
+                <div class="text-xs text-muted">Final</div>
+                <div class="row-url__primary mono url--dest" style="color:var(--ink-900); font-weight:500;">${Trail.escapeHtml(res.final)}</div>
+              </div>
+              <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
+                ${res.status === 'resolved' ? '<span class="pill pill--ok"><span class="dot"></span>Resolved</span>' :
+                  res.status === 'error' ? '<span class="pill pill--err"><span class="dot"></span>Error</span>' :
+                  '<span class="pill pill--muted"><span class="dot"></span>Unchanged</span>'}
+                ${res.stripped ? '<span class="pill pill--info">UTMs stripped</span>' : ''}
+                ${res.platform ? `<span class="pill pill--muted">${res.platform}</span>` : ''}
+                <button class="btn btn--ghost btn--sm" id="copyFinal">${Trail.Icon.copy} Copy</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('copyFinal').addEventListener('click', () => Trail.copyText(res.final));
+      } catch (e) {
+        quickOut.innerHTML = `<div class="pill pill--err" style="margin-top:8px;">Failed: ${Trail.escapeHtml(e.message || e)}</div>`;
+      } finally {
+        quickBtn.disabled = false;
+        quickBtn.innerHTML = `${Trail.Icon.play} Resolve`;
+      }
+    }
+    quickBtn.addEventListener('click', runQuick);
+    quick.addEventListener('keydown', (e) => { if (e.key === 'Enter') runQuick(); });
+
+    function firstName(n) { return (n || '').trim().split(' ')[0]; }
+    function timeOfDay() {
+      const h = new Date().getHours();
+      if (h < 12) return 'morning';
+      if (h < 18) return 'afternoon';
+      return 'evening';
+    }
+  </script>
+</body>
+</html>

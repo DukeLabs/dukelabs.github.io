@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Link Resolver · Trail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <div id="shell"></div>
+
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/resolver.js"></script>
+  <script>
+    Trail.requireOnboarded();
+    const S = Trail.State;
+    const settings = S.getSettings();
+
+    const pid = Trail.mountShell({
+      active: 'resolve',
+      wide: true,
+      title: 'Link Resolver',
+      sub: 'Paste URLs, follow every redirect, clean tracking noise.',
+      actions: `
+        <a class="btn btn--ghost btn--sm" href="settings.html">${Trail.Icon.settings} Settings</a>
+        <a class="btn btn--ghost btn--sm" href="history.html">${Trail.Icon.history} History</a>
+      `
+    });
+
+    pid.innerHTML = `
+      <div class="resolver">
+        <div>
+          <div class="batch-input">
+            <div class="batch-input__toolbar">
+              <span class="chip" id="countChip">0 URLs</span>
+              <span style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+                <button class="btn btn--ghost btn--sm" id="pasteBtn">Paste from clipboard</button>
+                <button class="btn btn--ghost btn--sm" id="sampleBtn">Load sample</button>
+                <button class="btn btn--ghost btn--sm" id="clearBtn">Clear</button>
+              </span>
+            </div>
+            <textarea id="batch" class="batch-input__ta" placeholder="Paste URLs here, one per line. Example:
+https://bit.ly/3x2qNfv
+https://www.jaycar.com.au/p/MB4100?utm_source=nl&utm_medium=email
+https://a.co/d/2F8pLQm
+https://lnkd.in/gAbC123"></textarea>
+            <div class="batch-input__foot">
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span class="text-xs text-muted">Strip tracking params</span>
+                <div class="switch ${settings.autoStrip ? 'is-on' : ''}" id="stripSwitch" role="switch" tabindex="0"></div>
+                <span class="text-xs text-muted" style="margin-left:14px;">Parallel</span>
+                <select id="concSel" class="select" style="width:72px; padding:6px 8px; min-height:30px; font-size:13px;">
+                  ${[1,2,3,4,5,6].map(n => `<option value="${n}" ${n === settings.concurrency ? 'selected' : ''}>${n}</option>`).join('')}
+                </select>
+              </div>
+              <div style="margin-left:auto; display:flex; gap:8px;">
+                <button class="btn btn--secondary" id="stopBtn" style="display:none;">Stop</button>
+                <button class="btn btn--primary" id="runBtn">${Trail.Icon.play} Resolve URLs</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="progressBox" class="card mt-3" style="display:none;">
+            <div class="card__body">
+              <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:8px;">
+                <span id="progressText">Processing…</span>
+                <span class="mono text-muted" id="progressCount">0 / 0</span>
+              </div>
+              <div class="pbar"><div class="pbar__fill" id="progressBar"></div></div>
+            </div>
+          </div>
+
+          <div id="resultsBox" class="card mt-4" style="display:none;">
+            <div class="card__head">
+              <div>
+                <div class="card__title">Results</div>
+                <div class="card__sub" id="resultsSub">—</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn--secondary btn--sm" id="copyAllBtn">${Trail.Icon.copy} Copy finals</button>
+                <button class="btn btn--secondary btn--sm" id="csvBtn">${Trail.Icon.download} Export CSV</button>
+              </div>
+            </div>
+            <div style="padding:0; overflow-x:auto;">
+              <table class="table" id="resultsTable">
+                <thead>
+                  <tr>
+                    <th style="width:40px;">#</th>
+                    <th>Original</th>
+                    <th>Final</th>
+                    <th>Platform</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="resultsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <aside>
+          <div class="card">
+            <div class="card__head"><div class="card__title">Run settings</div></div>
+            <div class="card__body" style="padding:4px 20px;">
+              <div class="switch-row">
+                <div>
+                  <div class="switch-row__title">Auto-strip tracking params</div>
+                  <div class="switch-row__sub" id="stripSummary">${(settings.stripParams || []).length} params will be removed</div>
+                </div>
+                <div class="switch ${settings.autoStrip ? 'is-on' : ''}" id="stripSwitch2"></div>
+              </div>
+              <div class="switch-row">
+                <div>
+                  <div class="switch-row__title">Save to history</div>
+                  <div class="switch-row__sub">Stored locally, never uploaded</div>
+                </div>
+                <div class="switch is-on" id="histSwitch"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card mt-3">
+            <div class="card__head"><div class="card__title">Connected platforms</div></div>
+            <div class="card__body" style="padding:10px 14px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;" id="connectedChips"></div>
+              <a class="btn btn--ghost btn--sm mt-3" href="platforms.html" style="padding-left:0;">Manage →</a>
+            </div>
+          </div>
+
+          <div class="card mt-3">
+            <div class="card__head"><div class="card__title">Tips</div></div>
+            <div class="card__body" style="font-size:13px; color:var(--ink-600);">
+              <ul style="padding-left:18px; margin:0; display:flex; flex-direction:column; gap:8px;">
+                <li>Hit <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> in the paste box to run.</li>
+                <li>Shortened links (bit.ly, a.co, lnkd.in) usually resolve fastest.</li>
+                <li>If a URL fails, try turning off Auto-strip — sometimes parameters are required for routing.</li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    `;
+
+    const batch = document.getElementById('batch');
+    const countChip = document.getElementById('countChip');
+    const runBtn = document.getElementById('runBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const concSel = document.getElementById('concSel');
+    const stripSwitch = document.getElementById('stripSwitch');
+    const stripSwitch2 = document.getElementById('stripSwitch2');
+    const histSwitch = document.getElementById('histSwitch');
+    const progressBox = document.getElementById('progressBox');
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const progressCount = document.getElementById('progressCount');
+    const resultsBox = document.getElementById('resultsBox');
+    const resultsBody = document.getElementById('resultsBody');
+    const resultsSub = document.getElementById('resultsSub');
+
+    function getURLs() {
+      return batch.value.split('\n').map(s => s.trim()).filter(Boolean);
+    }
+    function updateCount() {
+      const n = getURLs().length;
+      countChip.textContent = `${n} URL${n === 1 ? '' : 's'}`;
+    }
+    batch.addEventListener('input', updateCount);
+    batch.addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); run(); } });
+    updateCount();
+
+    document.getElementById('clearBtn').addEventListener('click', () => { batch.value = ''; updateCount(); });
+    document.getElementById('pasteBtn').addEventListener('click', async () => {
+      try { const t = await navigator.clipboard.readText(); batch.value = (batch.value ? batch.value + '\n' : '') + t; updateCount(); }
+      catch { Trail.toast('Clipboard blocked — paste manually'); }
+    });
+    document.getElementById('sampleBtn').addEventListener('click', () => {
+      batch.value = [
+        'https://bit.ly/3x2qNfv',
+        'https://www.jaycar.com.au/p/MB4100?utm_source=newsletter&utm_medium=email',
+        'https://a.co/d/2F8pLQm',
+        'https://lnkd.in/gHelloWorld'
+      ].join('\n');
+      updateCount();
+    });
+
+    // Sync switches
+    function syncStrip(target) {
+      [stripSwitch, stripSwitch2].forEach(el => { if (el !== target) el.classList.toggle('is-on', target.classList.contains('is-on')); });
+      const on = stripSwitch.classList.contains('is-on');
+      settings.autoStrip = on;
+      S.setSettings(settings);
+    }
+    [stripSwitch, stripSwitch2].forEach(el => el.addEventListener('click', () => { el.classList.toggle('is-on'); syncStrip(el); }));
+    histSwitch.addEventListener('click', () => histSwitch.classList.toggle('is-on'));
+    concSel.addEventListener('change', () => { settings.concurrency = parseInt(concSel.value, 10) || 3; S.setSettings(settings); });
+
+    // Connected platforms chips
+    (function chips() {
+      const connected = S.getPlatforms();
+      const box = document.getElementById('connectedChips');
+      if (!connected.length) {
+        box.innerHTML = '<span class="text-muted text-xs">None yet — <a href="platforms.html">connect some</a>.</span>';
+        return;
+      }
+      box.innerHTML = connected.map(id => {
+        const p = Trail.Platforms.find(x => x.id === id);
+        if (!p) return '';
+        return `<span class="pill pill--muted"><span class="dot" style="background:${p.color};"></span>${p.name}</span>`;
+      }).join('');
+    })();
+
+    let cancelled = false;
+    async function run() {
+      const urls = getURLs();
+      if (!urls.length) { Trail.toast('Paste at least one URL'); return; }
+      cancelled = false;
+      resultsBody.innerHTML = '';
+      resultsBox.style.display = 'block';
+      progressBox.style.display = 'block';
+      progressBar.style.width = '0%';
+      progressText.textContent = 'Resolving…';
+      progressCount.textContent = `0 / ${urls.length}`;
+      resultsSub.textContent = `Running ${urls.length} URL${urls.length === 1 ? '' : 's'}`;
+      runBtn.disabled = true;
+      runBtn.innerHTML = '<span class="spinner"></span> Resolving';
+      stopBtn.style.display = '';
+
+      urls.forEach((u, i) => {
+        const tr = document.createElement('tr');
+        tr.dataset.i = i;
+        tr.innerHTML = `
+          <td class="text-muted">${i + 1}</td>
+          <td><div class="row-url"><div class="row-url__primary mono" title="${Trail.escapeHtml(u)}">${Trail.escapeHtml(u)}</div></div></td>
+          <td><span class="text-muted text-xs">Processing…</span></td>
+          <td><span class="pill pill--muted">—</span></td>
+          <td><span class="pill pill--muted"><span class="dot"></span>Pending</span></td>
+          <td class="table-actions"></td>
+        `;
+        resultsBody.appendChild(tr);
+      });
+
+      const runId = Trail.uid();
+      const items = [];
+      let okCount = 0, stripCount = 0, failCount = 0;
+
+      await Trail.Resolver.resolveMany(urls, settings, (done, total, res) => {
+        if (cancelled) return;
+        const idx = urls.indexOf(res.input);
+        const tr = resultsBody.querySelector(`tr[data-i="${idx}"]`);
+        if (tr) {
+          const finalCell = tr.children[2];
+          const platCell = tr.children[3];
+          const statusCell = tr.children[4];
+          const actionsCell = tr.children[5];
+          finalCell.innerHTML = `<div class="row-url"><div class="row-url__primary mono url--dest" title="${Trail.escapeHtml(res.final)}">${Trail.escapeHtml(res.final)}</div></div>`;
+          platCell.innerHTML = res.platform
+            ? `<span class="pill pill--muted"><span class="dot" style="background:${(Trail.Platforms.find(p => p.id === res.platform) || {}).color || '#667085'};"></span>${res.platform}</span>`
+            : '<span class="pill pill--muted">—</span>';
+          if (res.status === 'resolved') statusCell.innerHTML = '<span class="pill pill--ok"><span class="dot"></span>Resolved</span>' + (res.stripped ? '&nbsp;<span class="pill pill--info">stripped</span>' : '');
+          else if (res.status === 'error') statusCell.innerHTML = `<span class="pill pill--err"><span class="dot"></span>Error</span>`;
+          else statusCell.innerHTML = '<span class="pill pill--muted"><span class="dot"></span>Unchanged</span>' + (res.stripped ? '&nbsp;<span class="pill pill--info">stripped</span>' : '');
+          actionsCell.innerHTML = `
+            <button class="btn btn--ghost btn--sm" data-copy="${Trail.escapeHtml(res.final)}">${Trail.Icon.copy}</button>
+            <a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="${Trail.escapeHtml(res.final)}">Open</a>
+          `;
+        }
+        items[idx] = res;
+        if (res.status === 'resolved') okCount++;
+        if (res.stripped) stripCount++;
+        if (res.status === 'error') failCount++;
+        const pct = Math.round((done / total) * 100);
+        progressBar.style.width = pct + '%';
+        progressCount.textContent = `${done} / ${total}`;
+      });
+
+      if (!cancelled) {
+        progressText.textContent = 'Done';
+        resultsSub.textContent = `${urls.length} URLs · ${okCount} resolved · ${stripCount} stripped · ${failCount} failed`;
+        if (histSwitch.classList.contains('is-on')) {
+          S.pushHistoryRun({
+            id: runId, ts: Date.now(),
+            count: urls.length, ok: okCount, stripped: stripCount, failed: failCount,
+            items
+          });
+        }
+      }
+      runBtn.disabled = false;
+      runBtn.innerHTML = `${Trail.Icon.play} Resolve URLs`;
+      stopBtn.style.display = 'none';
+    }
+    runBtn.addEventListener('click', run);
+    stopBtn.addEventListener('click', () => { cancelled = true; Trail.toast('Stopping after in-flight requests'); });
+
+    resultsBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-copy]');
+      if (btn) Trail.copyText(btn.getAttribute('data-copy'));
+    });
+
+    document.getElementById('copyAllBtn').addEventListener('click', () => {
+      const rows = Array.from(resultsBody.querySelectorAll('tr .url--dest'));
+      Trail.copyText(rows.map(r => r.textContent).join('\n'));
+    });
+
+    document.getElementById('csvBtn').addEventListener('click', () => {
+      const rows = Array.from(resultsBody.querySelectorAll('tr'));
+      const header = ['index','original','final','platform','status'];
+      const lines = [header.join(',')];
+      rows.forEach((tr, i) => {
+        const original = tr.children[1].querySelector('.row-url__primary')?.getAttribute('title') || '';
+        const final = tr.children[2].querySelector('.row-url__primary')?.getAttribute('title') || '';
+        const platform = tr.children[3].textContent.trim();
+        const status = tr.children[4].textContent.trim();
+        lines.push([i+1, csv(original), csv(final), csv(platform), csv(status)].join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `trail-results-${Date.now()}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    });
+    function csv(s) { s = String(s || ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; }
+  </script>
+</body>
+</html>

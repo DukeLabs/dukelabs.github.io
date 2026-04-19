@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Platforms · Trail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <div id="shell"></div>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    Trail.requireOnboarded();
+    const S = Trail.State;
+
+    const pid = Trail.mountShell({
+      active: 'platforms',
+      title: 'Platforms',
+      sub: 'Toggle platforms your team publishes on. Trail uses these to tag results and apply smarter rules.',
+      actions: ''
+    });
+
+    const all = Trail.Platforms;
+    const connected = new Set(S.getPlatforms());
+
+    pid.innerHTML = `
+      <div class="grid grid--3" style="margin-bottom:20px;">
+        <div class="stat"><div class="stat__label">Connected</div><div class="stat__value">${connected.size}</div><div class="stat__delta stat__delta--flat">of ${all.length}</div></div>
+        <div class="stat"><div class="stat__label">Smart parsers</div><div class="stat__value">${Array.from(connected).filter(id => ['jaycar','amazon','bitly','klaviyo','mailchimp'].includes(id)).length}</div><div class="stat__delta stat__delta--flat">Platform-specific rules</div></div>
+        <div class="stat"><div class="stat__label">Custom domains</div><div class="stat__value" id="customCount">0</div><div class="stat__delta stat__delta--flat">Added by you</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <div>
+            <div class="card__title">Available platforms</div>
+            <div class="card__sub">Click to toggle. Changes apply instantly and are stored locally.</div>
+          </div>
+          <input id="pq" class="input" placeholder="Search platforms…" style="max-width:240px; min-height:32px; padding:6px 10px;"/>
+        </div>
+        <div id="platforms" style="padding:0;"></div>
+      </div>
+
+      <div class="card mt-4">
+        <div class="card__head">
+          <div>
+            <div class="card__title">Custom domains</div>
+            <div class="card__sub">Add domains you publish links on for tagging in results.</div>
+          </div>
+        </div>
+        <div class="card__body">
+          <div style="display:flex; gap:8px;">
+            <input id="dom" class="input" placeholder="example.com" style="max-width:360px;" />
+            <button class="btn btn--primary" id="addDom">${Trail.Icon.plus} Add</button>
+          </div>
+          <div id="doms" style="margin-top:14px; display:flex; gap:6px; flex-wrap:wrap;"></div>
+        </div>
+      </div>
+    `;
+
+    const listEl = document.getElementById('platforms');
+    const q = document.getElementById('pq');
+
+    function renderList(filter) {
+      const f = (filter || '').toLowerCase();
+      const rows = all.filter(p => !f || p.name.toLowerCase().includes(f) || p.desc.toLowerCase().includes(f));
+      listEl.innerHTML = rows.length
+        ? rows.map(p => `
+            <div class="platform" data-id="${p.id}">
+              <div class="platform__logo" style="background:${p.color}22; color:${p.color};">${p.letter}</div>
+              <div style="min-width:0; flex:1;">
+                <div class="platform__name">${p.name}</div>
+                <div class="platform__desc">${p.desc}</div>
+              </div>
+              <div class="platform__actions">
+                ${connected.has(p.id)
+                  ? `<span class="pill pill--ok"><span class="dot"></span>Connected</span>
+                     <button class="btn btn--ghost btn--sm" data-dc="${p.id}">Disconnect</button>`
+                  : `<button class="btn btn--primary btn--sm" data-cn="${p.id}">${Trail.Icon.plus} Connect</button>`
+                }
+              </div>
+            </div>
+          `).join('')
+        : '<div class="empty"><div class="empty__title">Nothing matches</div></div>';
+    }
+    renderList('');
+    q.addEventListener('input', () => renderList(q.value));
+
+    listEl.addEventListener('click', (e) => {
+      const cn = e.target.closest('[data-cn]'); if (cn) { connected.add(cn.getAttribute('data-cn')); S.setPlatforms(Array.from(connected)); Trail.toast('Connected'); renderList(q.value); return; }
+      const dc = e.target.closest('[data-dc]'); if (dc) { connected.delete(dc.getAttribute('data-dc')); S.setPlatforms(Array.from(connected)); Trail.toast('Disconnected'); renderList(q.value); return; }
+    });
+
+    // Custom domains (stored as array in settings.customDomains)
+    const settings = S.getSettings();
+    settings.customDomains = settings.customDomains || [];
+    const domsEl = document.getElementById('doms');
+    const domIn = document.getElementById('dom');
+    document.getElementById('customCount').textContent = settings.customDomains.length;
+
+    function renderDoms() {
+      domsEl.innerHTML = settings.customDomains.length
+        ? settings.customDomains.map(d => `<span class="pill pill--muted">${Trail.escapeHtml(d)} <button class="btn btn--ghost btn--sm" data-del="${Trail.escapeHtml(d)}" style="padding:0 4px; min-height:auto; margin-left:4px;">×</button></span>`).join('')
+        : '<span class="text-muted text-xs">No custom domains added.</span>';
+      document.getElementById('customCount').textContent = settings.customDomains.length;
+    }
+    renderDoms();
+    document.getElementById('addDom').addEventListener('click', () => {
+      const v = (domIn.value || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (!v) return;
+      if (settings.customDomains.includes(v)) { Trail.toast('Already added'); return; }
+      settings.customDomains.push(v);
+      S.setSettings(settings);
+      domIn.value = '';
+      renderDoms();
+    });
+    domsEl.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-del]');
+      if (!del) return;
+      settings.customDomains = settings.customDomains.filter(d => d !== del.getAttribute('data-del'));
+      S.setSettings(settings);
+      renderDoms();
+    });
+  </script>
+</body>
+</html>

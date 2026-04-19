@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings · Trail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <div id="shell"></div>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    Trail.requireOnboarded();
+    const S = Trail.State;
+    const profile = S.getProfile();
+    const settings = S.getSettings();
+
+    const pid = Trail.mountShell({
+      active: 'settings',
+      title: 'Settings',
+      sub: 'Profile, resolver defaults, privacy. All stored locally.',
+      actions: `<button class="btn btn--primary btn--sm" id="saveTop">Save changes</button>`
+    });
+
+    pid.innerHTML = `
+      <div class="grid grid--2" style="align-items:start;">
+        <div class="card">
+          <div class="card__head"><div><div class="card__title">Profile</div><div class="card__sub">How Trail refers to you</div></div></div>
+          <div class="card__body">
+            <div class="field">
+              <label class="label">Your name</label>
+              <input id="f-name" class="input" value="${Trail.escapeHtml(profile.name)}" />
+            </div>
+            <div class="field">
+              <label class="label">Email <span class="hint">optional</span></label>
+              <input id="f-email" class="input" type="email" value="${Trail.escapeHtml(profile.email)}" />
+            </div>
+            <div class="field">
+              <label class="label">Role</label>
+              <select id="f-role" class="select">
+                ${['', 'Paid Media', 'Email / CRM', 'Affiliate', 'SEO', 'Brand / Content', 'Agency', 'Other'].map(r =>
+                  `<option value="${r}" ${profile.role === r ? 'selected' : ''}>${r || 'Choose a role…'}</option>`
+                ).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label class="label">Team / brand</label>
+              <input id="f-team" class="input" value="${Trail.escapeHtml(profile.team)}" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div><div class="card__title">Resolver defaults</div><div class="card__sub">Applied to every run</div></div></div>
+          <div class="card__body" style="padding:4px 20px;">
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Auto-strip tracking params</div>
+                <div class="switch-row__sub">Removes the param list below from resolved URLs.</div>
+              </div>
+              <div class="switch ${settings.autoStrip ? 'is-on' : ''}" id="sw-strip"></div>
+            </div>
+            <div class="switch-row" style="align-items:flex-start;">
+              <div style="flex:1;">
+                <div class="switch-row__title">Params to strip</div>
+                <div class="switch-row__sub">One per line. These are removed from every resolved URL.</div>
+                <textarea id="f-params" class="textarea" style="margin-top:10px; min-height:110px;">${(settings.stripParams || []).join('\n')}</textarea>
+              </div>
+            </div>
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Parallel resolves</div>
+                <div class="switch-row__sub">Higher is faster but more likely to be rate-limited.</div>
+              </div>
+              <select id="f-conc" class="select" style="width:90px;">
+                ${[1,2,3,4,5,6].map(n => `<option value="${n}" ${n === settings.concurrency ? 'selected' : ''}>${n}</option>`).join('')}
+              </select>
+            </div>
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Per-URL timeout</div>
+                <div class="switch-row__sub">How long before we give up on a redirect.</div>
+              </div>
+              <select id="f-timeout" class="select" style="width:120px;">
+                ${[[6000,'6s'],[8000,'8s'],[12000,'12s'],[20000,'20s'],[30000,'30s']].map(([v,l]) =>
+                  `<option value="${v}" ${v === settings.timeoutMs ? 'selected' : ''}>${l}</option>`
+                ).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div><div class="card__title">Default UTM tags</div><div class="card__sub">Auto-fill when building links (optional)</div></div></div>
+          <div class="card__body">
+            <div class="grid grid--2">
+              <div class="field">
+                <label class="label">utm_source</label>
+                <input id="f-utm-source" class="input" value="${Trail.escapeHtml((settings.defaultUtm||{}).source || '')}" placeholder="e.g. newsletter"/>
+              </div>
+              <div class="field">
+                <label class="label">utm_medium</label>
+                <input id="f-utm-medium" class="input" value="${Trail.escapeHtml((settings.defaultUtm||{}).medium || '')}" placeholder="email"/>
+              </div>
+              <div class="field">
+                <label class="label">utm_campaign</label>
+                <input id="f-utm-campaign" class="input" value="${Trail.escapeHtml((settings.defaultUtm||{}).campaign || '')}" placeholder="spring-launch"/>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head"><div><div class="card__title">Privacy &amp; data</div><div class="card__sub">Trail runs in your browser only</div></div></div>
+          <div class="card__body" style="padding:4px 20px;">
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Use AllOrigins proxy</div>
+                <div class="switch-row__sub">Public CORS proxy at api.allorigins.win.</div>
+              </div>
+              <div class="switch ${(settings.useProxies||[]).includes('allorigins') ? 'is-on' : ''}" id="sw-ao"></div>
+            </div>
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Use htmldriven proxy</div>
+                <div class="switch-row__sub">Fallback at cors-proxy.htmldriven.com.</div>
+              </div>
+              <div class="switch ${(settings.useProxies||[]).includes('htmldriven') ? 'is-on' : ''}" id="sw-hd"></div>
+            </div>
+            <div class="switch-row">
+              <div>
+                <div class="switch-row__title">Local Jaycar mappings</div>
+                <div class="switch-row__sub">Rebuild Jaycar /p/CODE slugs from a static lookup.</div>
+              </div>
+              <div class="switch ${(settings.useProxies||[]).includes('jaycar-static') ? 'is-on' : ''}" id="sw-jc"></div>
+            </div>
+            <div class="switch-row" style="border-top:1px solid var(--ink-200); margin-top:4px;">
+              <div>
+                <div class="switch-row__title" style="color:var(--err-600);">Reset workspace</div>
+                <div class="switch-row__sub">Deletes your profile, platforms, history, and settings.</div>
+              </div>
+              <button class="btn btn--danger" id="resetBtn">${Trail.Icon.trash} Reset all data</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    function save() {
+      profile.name  = document.getElementById('f-name').value.trim();
+      profile.email = document.getElementById('f-email').value.trim();
+      profile.role  = document.getElementById('f-role').value;
+      profile.team  = document.getElementById('f-team').value.trim();
+      S.setProfile(profile);
+
+      settings.autoStrip = document.getElementById('sw-strip').classList.contains('is-on');
+      settings.stripParams = document.getElementById('f-params').value.split('\n').map(s => s.trim()).filter(Boolean);
+      settings.concurrency = parseInt(document.getElementById('f-conc').value, 10) || 3;
+      settings.timeoutMs = parseInt(document.getElementById('f-timeout').value, 10) || 12000;
+      settings.defaultUtm = {
+        source: document.getElementById('f-utm-source').value.trim(),
+        medium: document.getElementById('f-utm-medium').value.trim(),
+        campaign: document.getElementById('f-utm-campaign').value.trim()
+      };
+      const proxies = [];
+      if (document.getElementById('sw-ao').classList.contains('is-on')) proxies.push('allorigins');
+      if (document.getElementById('sw-hd').classList.contains('is-on')) proxies.push('htmldriven');
+      if (document.getElementById('sw-jc').classList.contains('is-on')) proxies.push('jaycar-static');
+      settings.useProxies = proxies.length ? proxies : ['allorigins'];
+      S.setSettings(settings);
+
+      Trail.toast('Settings saved');
+    }
+
+    document.getElementById('saveTop').addEventListener('click', save);
+    document.querySelectorAll('[id^="sw-"]').forEach(el => el.addEventListener('click', () => el.classList.toggle('is-on')));
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (!confirm('Reset everything? This wipes your profile, platforms, settings and history.')) return;
+      S.wipeAll();
+      location.href = 'onboarding.html';
+    });
+  </script>
+</body>
+</html>

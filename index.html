@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trail — Link integrity for marketers · DukeLabs</title>
+  <meta name="description" content="Trail resolves redirect chains, strips tracking noise, and validates destination URLs across every platform your team uses." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <nav class="landing-nav">
+    <a href="index.html" style="display:flex; align-items:center; gap:10px; text-decoration:none;">
+      <div class="brand-mark">T</div>
+      <div>
+        <div class="brand-name">Trail</div>
+        <div class="brand-sub">by DukeLabs</div>
+      </div>
+    </a>
+    <div class="landing-nav__links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="dashboard.html" class="btn btn--ghost btn--sm">Open app</a>
+      <a href="onboarding.html" class="btn btn--primary btn--sm">Get started</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <span class="pill pill--info" style="margin-bottom:20px;"><span class="dot"></span> Built for digital marketing teams</span>
+    <h1>Every click. Every redirect.<br/><span>Know where your links really go.</span></h1>
+    <p>
+      Trail is a link-integrity workspace for paid media, CRM and affiliate teams.
+      Paste any list of URLs — we follow every redirect, strip tracking noise,
+      and surface the final destination alongside the platform that sent it.
+    </p>
+    <div class="hero__cta">
+      <a href="onboarding.html" class="btn btn--primary btn--lg">Start free — no sign-up</a>
+      <a href="resolve.html" class="btn btn--secondary btn--lg">Try a URL</a>
+    </div>
+    <div style="margin-top:18px; font-size:12.5px; color:var(--ink-500);">
+      Runs entirely in your browser · Nothing leaves your machine
+    </div>
+  </section>
+
+  <div class="hero__preview">
+    <div class="hero__preview-frame">
+      <div style="display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--ink-100); background:var(--ink-50);">
+        <span style="width:10px;height:10px;border-radius:50%;background:#FF5F56;"></span>
+        <span style="width:10px;height:10px;border-radius:50%;background:#FFBD2E;"></span>
+        <span style="width:10px;height:10px;border-radius:50%;background:#27C93F;"></span>
+        <span style="margin:0 auto; color:var(--ink-500); font-size:12.5px;">trail.dukelabs.com / resolve</span>
+      </div>
+      <div style="padding:22px 24px; display:grid; grid-template-columns: 1fr 280px; gap:18px;">
+        <div>
+          <div class="batch-input" style="box-shadow:none;">
+            <div class="batch-input__toolbar">
+              <span class="chip">3 URLs</span>
+              <span style="margin-left:auto;">UTM stripping <span class="pill pill--ok" style="margin-left:6px;"><span class="dot"></span>on</span></span>
+            </div>
+            <pre class="batch-input__ta" style="margin:0; white-space:pre-wrap;">https://bit.ly/3x2qNfv
+https://www.jaycar.com.au/p/MB4100?utm_source=nl
+https://a.co/d/2F8pLQm</pre>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:8px;">
+            <button class="btn btn--primary">Resolve 3 URLs</button>
+            <button class="btn btn--secondary">Export CSV</button>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none;">
+          <div class="card__head">
+            <div>
+              <div class="card__title">Run summary</div>
+              <div class="card__sub">Just now</div>
+            </div>
+          </div>
+          <div class="card__body" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between;"><span class="text-muted">Resolved</span><strong>3</strong></div>
+            <div style="display:flex; justify-content:space-between;"><span class="text-muted">Stripped params</span><strong>2</strong></div>
+            <div style="display:flex; justify-content:space-between;"><span class="text-muted">Platforms</span><strong>3</strong></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">
+              <span class="pill pill--muted">bitly</span>
+              <span class="pill pill--muted">jaycar</span>
+              <span class="pill pill--muted">amazon</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="features" class="features">
+    <h2>Built for the day-to-day of a marketing team</h2>
+    <p class="sub">From QA'ing a launch to auditing an affiliate feed, Trail brings the muscle of a link ops engineer to every marketer.</p>
+    <div class="grid grid--3" style="margin-top:20px;">
+      <div class="feature">
+        <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.5-1.5"/></svg></div>
+        <h3>Follow every hop</h3>
+        <p>Resolve 301/302, meta-refresh, JS and canonical redirects for bit.ly, a.co, lnkd.in, mailing wrappers and more.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M3 5h18M6 12h12M10 19h4"/></svg></div>
+        <h3>UTM hygiene, automatic</h3>
+        <p>Strip fbclid, gclid, msclkid and any UTM set by default — then keep the params you actually care about.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+        <h3>Platform aware</h3>
+        <p>Connect Klaviyo, Meta, Google, Shopify, TikTok and more — Trail tags every result with the platform that generated it.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg></div>
+        <h3>Batch, with concurrency</h3>
+        <p>Paste hundreds of links. We work in parallel with configurable limits so you never hit a proxy wall.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg></div>
+        <h3>Export anywhere</h3>
+        <p>One click CSV / TSV / JSON — drop straight into Sheets, Looker, Notion, or your launch ticket.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <h3>Private by default</h3>
+        <p>No account. No backend. Your inputs, platforms and history stay in your browser — until you hit export.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="features" style="margin-top:0;">
+    <h2>How a run feels</h2>
+    <p class="sub">Four steps from a messy spreadsheet of tracking links to a clean, audit-ready destination list.</p>
+    <div class="grid grid--4" style="margin-top:20px;">
+      <div class="feature">
+        <div class="feature__icon">1</div>
+        <h3>Onboard</h3>
+        <p>Tell Trail your role and goals in under a minute.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon">2</div>
+        <h3>Connect platforms</h3>
+        <p>Toggle the platforms your team uses to unlock smarter parsing.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon">3</div>
+        <h3>Paste & resolve</h3>
+        <p>Drop a batch of URLs. Trail follows every redirect in parallel.</p>
+      </div>
+      <div class="feature">
+        <div class="feature__icon">4</div>
+        <h3>Export</h3>
+        <p>Copy, download CSV, or send to your campaign tracker.</p>
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:36px;">
+      <a href="onboarding.html" class="btn btn--primary btn--lg">Start in 60 seconds</a>
+    </div>
+  </section>
+
+  <footer class="footer">
+    © <span id="yr"></span> DukeLabs · Trail is open, private and runs in your browser.
+  </footer>
+
+  <script>document.getElementById('yr').textContent = new Date().getFullYear();</script>
+</body>
+</html>
